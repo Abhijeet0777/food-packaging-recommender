@@ -176,16 +176,25 @@ function calculateBarrierSubscores(commodity, material) {
 /**
  * Main Explainable AI Recommendation Runner
  */
-function runRecommendationEngine(commodity, materials, rules, userPriorities = {}) {
-  // Normalize user priorities (default balanced weights)
-  const weights = {
-    shelfLife: userPriorities.shelfLife !== undefined ? userPriorities.shelfLife : 40,
-    sustainability: userPriorities.sustainability !== undefined ? userPriorities.sustainability : 25,
-    cost: userPriorities.cost !== undefined ? userPriorities.cost : 20,
-    physicalProtection: userPriorities.physicalProtection !== undefined ? userPriorities.physicalProtection : 15
-  };
+function normalizePriorities(priorities = {}) {
+  if (!priorities || typeof priorities !== 'object' || Array.isArray(priorities)) {
+    throw new Error('Priorities must be an object.');
+  }
+  const defaults = { shelfLife: 40, sustainability: 25, cost: 20, physicalProtection: 15 };
+  const weights = {};
+  for (const [key, fallback] of Object.entries(defaults)) {
+    const value = priorities[key] === undefined ? fallback : priorities[key];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
+      throw new Error(`Priority ${key} must be a number from 0 to 100.`);
+    }
+    weights[key] = value;
+  }
+  return Object.values(weights).every(value => value === 0) ? defaults : weights;
+}
 
-  const totalWeight = weights.shelfLife + weights.sustainability + weights.cost + weights.physicalProtection || 100;
+function runRecommendationEngine(commodity, materials, rules, userPriorities = {}) {
+  const weights = normalizePriorities(userPriorities);
+  const totalWeight = Object.values(weights).reduce((sum, value) => sum + value, 0);
   const wShelf = weights.shelfLife / totalWeight;
   const wEco = weights.sustainability / totalWeight;
   const wCost = weights.cost / totalWeight;
@@ -344,7 +353,7 @@ function runRecommendationEngine(commodity, materials, rules, userPriorities = {
 
     // Clamp score
     if (isDisqualified) {
-      overallScore = Math.min(18, overallScore);
+      overallScore = Math.max(0, Math.min(18, overallScore));
     } else {
       overallScore = Math.max(20, Math.min(99, overallScore));
     }
@@ -427,7 +436,7 @@ function runRecommendationEngine(commodity, materials, rules, userPriorities = {
   return {
     commodity,
     userPriorities: weights,
-    topRecommendations: results.slice(0, 5),
+    topRecommendations: results.filter(result => !result.isDisqualified).slice(0, 5),
     allEvaluations: results,
     totalEvaluated: results.length,
     disqualifiedCount: results.filter(r => r.isDisqualified).length,
@@ -437,6 +446,7 @@ function runRecommendationEngine(commodity, materials, rules, userPriorities = {
 
 module.exports = {
   runRecommendationEngine,
+  normalizePriorities,
   calculateBarrierSubscores,
   evaluateRuleCondition
 };

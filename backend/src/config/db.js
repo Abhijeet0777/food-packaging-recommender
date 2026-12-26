@@ -1,6 +1,4 @@
 const mongoose = require('mongoose');
-const fs = require('fs');
-const path = require('path');
 
 let isConnected = false;
 let dbType = 'none';
@@ -28,33 +26,15 @@ async function connectDB(customUri) {
     dbType = uri.includes('mongodb+srv://') ? 'atlas' : 'mongodb';
     process.env.MONGODB_URI = uri;
 
-    // Persist to backend/.env if customUri provided
-    if (customUri) {
-      try {
-        const envPath = path.resolve(__dirname, '../../.env');
-        let content = '';
-        if (fs.existsSync(envPath)) {
-          content = fs.readFileSync(envPath, 'utf8');
-        }
-        if (content.includes('MONGODB_URI=')) {
-          content = content.replace(/MONGODB_URI=.*(\r?\n|$)/g, `MONGODB_URI=${customUri}\n`);
-        } else {
-          content += `\nMONGODB_URI=${customUri}\n`;
-        }
-        fs.writeFileSync(envPath, content, 'utf8');
-        console.log('📝 Saved MONGODB_URI to backend/.env');
-      } catch (err) {
-        console.warn('Could not write to .env file:', err.message);
-      }
-    }
+    // Browser-provided URI is session-only. Configure .env manually for persistent setup.
 
     console.log(`✅ MongoDB Connected: ${conn.connection.host} (DB: ${conn.connection.name})`);
     return { isConnected: true, mode: dbType, host: conn.connection.host, name: conn.connection.name };
   } catch (error) {
-    console.error('❌ MongoDB Connection Error:', error.message);
+    console.error('MongoDB connection failed. Check configuration and network connectivity.');
     isConnected = false;
     dbType = 'memory_fallback';
-    return { isConnected: false, mode: 'memory_fallback', error: error.message };
+    return { isConnected: false, mode: 'memory_fallback', error: 'MongoDB connection failed.' };
   }
 }
 
