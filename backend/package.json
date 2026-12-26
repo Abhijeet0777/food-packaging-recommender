@@ -7,9 +7,15 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "seed": "node seed.js",
-    "test": "node -e \"console.log('Backend healthy')\""
+    "test": "node --test"
   },
-  "keywords": ["food-packaging", "xai", "explainable-ai", "rule-based", "mongodb-atlas"],
+  "keywords": [
+    "food-packaging",
+    "xai",
+    "explainable-ai",
+    "rule-based",
+    "mongodb-atlas"
+  ],
   "author": "",
   "license": "ISC",
   "dependencies": {

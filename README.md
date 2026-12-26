@@ -313,3 +313,7 @@ All barrier properties and rules adhere to:
 - **FDA 21 CFR §177**: Indirect Food Additives (Polymers & Food Contact Surfaces).
 - **EU Regulation 10/2011**: Plastic Materials Intended to Come into Contact with Food.
 - **EN 13432 / ASTM D6400**: Standards for Packaging Recoverable through Composting and Biodegradation.
+
+
+### Local demo safeguards
+The backend listens only on loopback by default. Database URIs entered through the UI are session-only; configure `backend/.env` manually for persistence. Connecting to MongoDB fills missing defaults without deleting existing catalog entries. The explicit seed/reset endpoint remains destructive; use only with a dedicated demo database. Never expose unauthenticated endpoints publicly. Recommendation scores and shelf-life estimates are educational, not validated food-safety or packaging-life determinations. Run engine tests with `cd backend && npm test`.

@@ -1,14 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const storage = require('../models/storage');
-const { runRecommendationEngine } = require('../engine/xaiEngine');
+const { runRecommendationEngine, normalizePriorities } = require('../engine/xaiEngine');
 const { getDbStatus, connectDB } = require('../config/db');
 
 // Connect to dynamic MongoDB / Atlas URI
 router.post('/connect', async (req, res) => {
   try {
     const { uri } = req.body;
-    if (!uri || !uri.trim()) {
+    if (typeof uri !== 'string' || !/^mongodb(?:\+srv)?:\/\/[^\s]+$/.test(uri.trim())) {
       return res.status(400).json({ error: 'Please provide a valid MongoDB connection string (URI).' });
     }
 
@@ -16,12 +16,12 @@ router.post('/connect', async (req, res) => {
     if (!connResult.isConnected) {
       return res.status(400).json({
         success: false,
-        error: connResult.error || 'Failed to connect to MongoDB with the provided URI. Please verify your credentials and network IP access.'
+        error: 'Failed to connect to MongoDB. Please verify your credentials and network IP access.'
       });
     }
 
-    // Auto seed database to ensure collections exist
-    await storage.seedAll();
+    // Populate missing defaults without deleting existing records.
+    await storage.ensureSeedData();
 
     res.json({
       success: true,
@@ -29,7 +29,7 @@ router.post('/connect', async (req, res) => {
       database: getDbStatus()
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: 'Database setup failed.' });
   }
 });
 
@@ -130,6 +130,10 @@ router.post('/recommend', async (req, res) => {
   try {
     const { commodityId, customCommodity, userPriorities } = req.body;
 
+    let normalizedPriorities;
+    try { normalizedPriorities = normalizePriorities(userPriorities); }
+    catch (error) { return res.status(400).json({ error: error.message }); }
+
     let targetCommodity = null;
     if (customCommodity) {
       targetCommodity = customCommodity;
@@ -149,7 +153,7 @@ router.post('/recommend', async (req, res) => {
       targetCommodity,
       materials,
       rules,
-      userPriorities
+      normalizedPriorities
     );
 
     // Save to recommendation history

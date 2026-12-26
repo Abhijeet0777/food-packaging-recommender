@@ -22,7 +22,7 @@ const storage = {
       try {
         const count = await Commodity.countDocuments();
         if (count === 0) {
-          await this.seedAll();
+          await this.ensureSeedData();
         }
         return await Commodity.find().lean();
       } catch (e) {
@@ -67,7 +67,7 @@ const storage = {
       try {
         const count = await Material.countDocuments();
         if (count === 0) {
-          await this.seedAll();
+          await this.ensureSeedData();
         }
         return await Material.find().lean();
       } catch (e) {
@@ -112,7 +112,7 @@ const storage = {
       try {
         const count = await Rule.countDocuments();
         if (count === 0) {
-          await this.seedAll();
+          await this.ensureSeedData();
         }
         return await Rule.find().lean();
       } catch (e) {
@@ -150,6 +150,16 @@ const storage = {
       }
     }
     return memoryHistory.slice(0, limit);
+  },
+
+  // Fill missing defaults without deleting custom records or overwriting existing defaults.
+  async ensureSeedData() {
+    if (!isMongoConnected()) return;
+    for (const [Model, records] of [[Commodity, defaultCommodities], [Material, defaultMaterials], [Rule, defaultRules]]) {
+      await Model.bulkWrite(records.map(record => ({
+        updateOne: { filter: { id: record.id }, update: { $setOnInsert: record }, upsert: true }
+      })));
+    }
   },
 
   // Seed All Data to MongoDB
